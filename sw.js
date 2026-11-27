@@ -1,4 +1,4 @@
-// Budget du foyer : garde une copie des fichiers de l'app pour pouvoir l'ouvrir sans réseau.
+// Maison Pioupiou : garde une copie des fichiers de l'app pour pouvoir l'ouvrir sans réseau.
 // Toujours la version en ligne d'abord : une mise à jour déposée sur GitHub arrive dès qu'il y a du réseau.
 // Les données (Google Sheet) ne passent jamais par ici.
 const CACHE = 'budget-foyer-app';

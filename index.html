@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2F6F3">
-<meta name="description" content="Le budget du foyer, mois par mois : vos comptes perso et le compte joint.">
+<meta name="description" content="Le budget de la maison, mois par mois : vos comptes perso et le compte joint.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Budget">
+<meta name="apple-mobile-web-app-title" content="Maison Pioupiou">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>Budget du foyer</title>
+<title>Maison Pioupiou</title>
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -725,11 +725,11 @@ function syncThemeColor() {
 }
 
 /* --- Accueil : relier l'app à votre Google Sheet --- */
-const LOGO = `<svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#1E7A64"/><path d="M256 132L388 244V384H124V244Z" fill="#fff" stroke="#fff" stroke-width="36" stroke-linejoin="round"/><text x="256" y="362" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="800" font-size="150" fill="#1E7A64">€</text></svg>`;
+const LOGO = `<svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#1E7A64"/><g><path d="M256 120L400 238V390H112V238Z" fill="#fff" stroke="#fff" stroke-width="36" stroke-linejoin="round"/><circle cx="256" cy="280" r="86" fill="#145C4C"/><path d="M254.0 230.0C246.0 214.0 256.0 200.0 270.0 204.0" fill="none" stroke="#FFC83A" stroke-width="12.0" stroke-linecap="round"/><circle cx="256" cy="292" r="68" fill="#FFC83A"/><circle cx="214.0" cy="308.0" r="11.0" fill="#FF8C75" opacity=".55"/><circle cx="298.0" cy="308.0" r="11.0" fill="#FF8C75" opacity=".55"/><circle cx="232.0" cy="285.0" r="9.0" fill="#1D2B27"/><circle cx="280.0" cy="285.0" r="9.0" fill="#1D2B27"/><circle cx="235.0" cy="282.0" r="3.0" fill="#fff"/><circle cx="283.0" cy="282.0" r="3.0" fill="#fff"/><path d="M243.0 300.0H269.0L256.0 317.0Z" fill="#F08C2A" stroke="#F08C2A" stroke-width="6.0" stroke-linejoin="round"/></g></svg>`;
 
 function viewWelcome() {
   return `<main class="wrap welcome">
-    <div class="welcome-head">${LOGO}<h1>Budget du foyer</h1><p>Ouvre le lien d’installation que tu as reçu, ou colle-le ci-dessous.</p></div>
+    <div class="welcome-head">${LOGO}<h1>Maison Pioupiou</h1><p>Ouvre le lien d’installation que tu as reçu, ou colle-le ci-dessous.</p></div>
     <form id="f-link" class="card set-card" novalidate autocomplete="off">
       ${S.welcomeMsg ? `<p class="msg-bad">${esc(S.welcomeMsg)}</p>` : ''}
       <label class="field"><span class="label">Lien d’installation</span>
@@ -1415,7 +1415,7 @@ const ACT = {
   },
   shareLink() {
     const c = conn.get();
-    if (c && navigator.share) navigator.share({ title: 'Budget du foyer', text: 'Notre app Budget du foyer :', url: installLink(c) }).catch(() => {});
+    if (c && navigator.share) navigator.share({ title: 'Maison Pioupiou', text: 'Notre app Maison Pioupiou :', url: installLink(c) }).catch(() => {});
   },
   disconnect(d, el) {
     if (!el.classList.contains('armed')) { el.classList.add('armed'); el.textContent = 'Toucher encore pour déconnecter'; return; }

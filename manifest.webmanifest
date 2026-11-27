@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Budget du foyer",
-  "short_name": "Budget",
-  "description": "Le budget du foyer, mois par mois : vos comptes perso et le compte joint.",
+  "name": "Maison Pioupiou",
+  "short_name": "Maison Pioupiou",
+  "description": "Le budget de la maison, mois par mois : vos comptes perso et le compte joint.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
