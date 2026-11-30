@@ -14,13 +14,18 @@
  * Supprimer CLE_FOYER désactive tous les liens existants ; la prochaine connexion en crée un nouveau.
  */
 
+// Ce que ce script sait faire, pour que l'app s'y adapte.
+// 2 : revenus et charges comptés une fois par an (colonne « frequence » de l'onglet Fixes).
+const SCRIPT_VERSION = 2;
+
+// Une nouvelle colonne s'ajoute toujours à la fin : les lignes déjà écrites gardent leur place.
 const TABLES = {
   ops:    { sheet: 'Opérations', cols: ['id', 'personne', 'date', 'type', 'categorie', 'libelle', 'montant', 'commun', 'dette', 'exemple', 'cree_le'] },
-  fixes:  { sheet: 'Fixes',      cols: ['id', 'personne', 'sens', 'libelle', 'categorie', 'montant', 'commun', 'debut', 'fin', 'exemple'] },
+  fixes:  { sheet: 'Fixes',      cols: ['id', 'personne', 'sens', 'libelle', 'categorie', 'montant', 'commun', 'debut', 'fin', 'exemple', 'frequence'] },
   dettes: { sheet: 'Dettes',     cols: ['id', 'personne', 'sens', 'qui', 'montant', 'note', 'date', 'exemple'] },
 };
 const SETTINGS_SHEET = 'Réglages';
-const TEXT_COLS = ['id', 'personne', 'date', 'type', 'categorie', 'libelle', 'dette', 'cree_le', 'sens', 'debut', 'fin', 'qui', 'note'];
+const TEXT_COLS = ['id', 'personne', 'date', 'type', 'categorie', 'libelle', 'dette', 'cree_le', 'sens', 'debut', 'fin', 'qui', 'note', 'frequence'];
 const BOOL_COLS = ['commun', 'exemple'];
 const MONTH_COLS = ['debut', 'fin'];
 const KEY_PROP = 'CLE_FOYER';
@@ -96,6 +101,7 @@ function getAll_() {
     dettes: readTable_('dettes'),
     fresh: !settings,
     sheet: { name: ss.getName(), url: ss.getUrl() },
+    script: SCRIPT_VERSION,
   };
 }
 
@@ -184,13 +190,23 @@ function table_(kind) {
   let sh = ss.getSheetByName(def.sheet);
   if (!sh) {
     sh = ss.insertSheet(def.sheet);
-    sh.getRange(1, 1, 1, def.cols.length)
-      .setValues([def.cols])
-      .setFontWeight('bold')
-      .setBackground('#d5ece3');
+    header_(sh, 1, def.cols);
     sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < def.cols.length) {
+    // Onglet créé par une version précédente du script : on ajoute à droite les titres des nouvelles colonnes.
+    const have = sh.getLastColumn();
+    const room = sh.getMaxColumns();
+    if (room < def.cols.length) sh.insertColumnsAfter(room, def.cols.length - room);
+    header_(sh, have + 1, def.cols.slice(have));
   }
   return sh;
+}
+
+function header_(sh, firstCol, names) {
+  sh.getRange(1, firstCol, 1, names.length)
+    .setValues([names])
+    .setFontWeight('bold')
+    .setBackground('#d5ece3');
 }
 
 function findRow_(sh, id) {

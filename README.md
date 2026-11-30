@@ -75,13 +75,15 @@ En haut, trois pages : **ton compte**, **celui de ta/ton partenaire**, et le **c
 - Une dépense payée avec **ton propre argent** se note sur **ta** page.
 - Dans le panneau d'ajout, la ligne **Compte utilisé** permet de choisir le compte sans changer de page.
 - Le versement mensuel au joint est compté automatiquement : en sortie sur chaque page perso, en entrée sur la page Joint.
+- L'argent mis de côté se note dans la catégorie **Épargne**. Son budget est un objectif à atteindre, pas un plafond.
 
 Les onglets du bas :
 
 - **Mois** : le reste du mois (« Reste à vivre » sur vos pages perso, « Reste sur le joint » sur la page Joint), les budgets par catégorie et les opérations. Le bouton **+** sert à noter une dépense, un revenu ou un remboursement.
-- **Fixes** : salaire, loyer, abonnements, versement au joint… Notés une fois, comptés automatiquement chaque mois. Le « mois type » en haut montre ce qui reste une fois les charges fixes payées.
+- **Fixes** : salaire, loyer, abonnements, versement au joint… Notés une fois, comptés automatiquement chaque mois. Pour une facture ou un revenu qui tombe une fois par an (assurance, impôts, prime…), choisis **Une fois par an** : le montant est compté en entier ce mois-là, puis chaque année le même mois. Le « mois type » en haut montre ce qui reste une fois les charges fixes payées, en mettant de côté un douzième des charges annuelles.
 - **Dettes** : argent à rendre ou à récupérer, avec la progression des remboursements.
-- **Réglages** : prénoms, versements au joint, budgets, catégories, le lien pour installer un autre téléphone, et un bouton pour ouvrir le Google Sheet.
+- **Réglages** : prénoms, versements au joint, budgets, catégories, l'historique, le lien pour installer un autre téléphone, et un bouton pour ouvrir le Google Sheet.
+- **Historique** (dans Réglages) : le résumé de chaque mois depuis la première opération notée, pour tout le foyer ou pour un seul compte. Touche un mois pour l'ouvrir. **Exporter en PDF** crée un document avec ces résumés et les dépenses par catégorie de chaque mois.
 - Les ‹ › autour du mois permettent de naviguer ; toucher le nom du mois ramène au mois en cours.
 
 Sans réseau, l'app s'ouvre quand même et propose de réessayer : les données, elles, ont besoin d'internet.
@@ -89,7 +91,7 @@ Sans réseau, l'app s'ouvre quand même et propose de réessayer : les données,
 ## Mettre à jour l'app (quand on l'améliore ensemble)
 
 - **La page** (les 7 fichiers de l'app) : dans ton dépôt `maison-pioupiou` sur GitHub → **Add file → Upload files** → glisse les nouveaux fichiers (ils remplacent les anciens) → **Commit changes**. C'est en ligne une à deux minutes plus tard ; sur le téléphone, ferme l'app et rouvre-la.
-- **Le script** ([script/Code.gs](script/Code.gs)) : colle la nouvelle version dans Apps Script, enregistre, puis **Déployer → Gérer les déploiements** → crayon ✏️ → Version : **Nouvelle version** → **Déployer**. L'adresse `/exec` et vos liens ne changent pas.
+- **Le script** ([script/Code.gs](script/Code.gs)) : colle la nouvelle version dans Apps Script, enregistre, puis **Déployer → Gérer les déploiements** → crayon ✏️ → Version : **Nouvelle version** → **Déployer**. L'adresse `/exec` et vos liens ne changent pas. Quand une nouveauté a besoin du nouveau script, **Réglages** l'indique avec la carte « Script Google à mettre à jour ».
 
 ## Si un téléphone est perdu (ou si le lien a circulé)
 
@@ -103,6 +105,7 @@ Lien simplement égaré ? Il est dans **Réglages → Installer sur un autre té
 
 - **« Impossible de joindre cette adresse » ou « … votre app Google »** : vérifie la connexion internet, que l'adresse finit bien par `/exec`, et que le déploiement est réglé sur *Exécuter en tant que : Moi* et *Qui a accès : Tout le monde*.
 - **« L'app Google a répondu de façon inattendue »** : le nouveau `Code.gs` n'est pas encore déployé. Refais *Gérer les déploiements → Nouvelle version*.
+- **« Script Google à mettre à jour » dans Réglages, ou « Une fois par an » grisé** : la page est plus récente que le script. Suis les trois étapes de la carte, puis ferme l'app et rouvre-la.
 - **« Cette app Google a déjà son lien d'installation »** : le lien existe déjà. Copie-le depuis Réglages sur un appareil installé, ou suis « Si un téléphone est perdu ».
 - **« Ce lien d'installation n'est plus valable »** : la clé a été changée. Demande le nouveau lien (Réglages sur un appareil installé).
 - **La page GitHub affiche une erreur 404** : attends deux minutes, vérifie *Settings → Pages*, et vérifie que `index.html` est à la racine du dépôt, pas dans un sous-dossier.

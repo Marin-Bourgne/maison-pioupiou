@@ -316,7 +316,7 @@ form { display: grid; gap: 16px; }
 
 .field { display: grid; gap: 6px; }
 .field input, .field select {
-  width: 100%; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg);
+  width: 100%; min-width: 0; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg);
   padding: 12px 14px; font-size: 16px; min-height: 48px;
 }
 .field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
@@ -383,6 +383,17 @@ main.welcome {
 .btn-row > * { flex: 1 1 0; }
 a.btn { text-decoration: none; }
 .banner.tip { background: var(--accent-soft); }
+
+/* ---------- Historique (dans Réglages), épargne et fixes annuels ---------- */
+.sub-head { display: flex; align-items: center; gap: 2px; }
+.sub-head .icon-btn { margin-left: -8px; }
+.row-amt.neg { color: var(--neg); }
+.hist-scope .seg span { font-size: 13px; padding-inline: 4px; }
+.hist-row .row-meta { gap: 2px 12px; }
+.plan .hint { margin-top: 2px; }
+.cat-sub.ok { color: var(--accent); font-weight: 500; }
+.seg input:disabled + span { opacity: .45; }
+.field small:empty { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -462,6 +473,7 @@ const ICON = {
 };
 
 const PALETTE = ['#E0715A', '#3D9970', '#E3A02F', '#5B8DEF', '#A86ED6', '#2BA8A6', '#E2678F', '#8C9A3B', '#A47551', '#6E7E8C', '#D1573F', '#4C9F5E'];
+const SAVING_COLOR = '#6470D2';
 const OWNERS = ['p1', 'p2', 'joint'];
 const PERSONS = ['p1', 'p2'];
 const APPORT_LABEL = 'Versement au compte joint';
@@ -523,7 +535,7 @@ function remoteApi(c) {
 
 /** Démo : des exemples gardés dans ce navigateur, rien n'est envoyé. */
 function demoApi() {
-  const KEY = 'budget-foyer-demo-v2';
+  const KEY = 'budget-foyer-demo-v3';
   let db = null;
   try { db = JSON.parse(store.get(KEY)); } catch (e) { db = null; }
   if (!db) db = { settings: null, ops: [], fixes: [], dettes: [] };
@@ -531,7 +543,7 @@ function demoApi() {
   const out = v => new Promise(r => setTimeout(() => r(JSON.parse(JSON.stringify(v))), 60));
   return {
     demo: true,
-    load: () => out({ settings: db.settings, ops: db.ops, fixes: db.fixes, dettes: db.dettes, fresh: !db.settings }),
+    load: () => out({ settings: db.settings, ops: db.ops, fixes: db.fixes, dettes: db.dettes, fresh: !db.settings, script: 2 }),
     upsert(k, o) { const a = db[k]; const i = a.findIndex(x => x.id === o.id); if (i >= 0) a[i] = o; else a.push(o); save(); return out(o); },
     remove(k, id) { db[k] = db[k].filter(x => x.id !== id); save(); return out(true); },
     saveSettings(s) { db.settings = s; save(); return out(true); },
@@ -549,7 +561,7 @@ function defaultSettings() {
   // budget : { p1, p2 } pour les comptes perso, joint pour le compte joint
   const c = (id, nom, type, couleur, perso, joint) => ({ id, nom, type, couleur, budget: { p1: perso, p2: perso, joint } });
   return {
-    version: 2,
+    version: 3,
     prenoms: { p1: 'Personne 1', p2: 'Personne 2' },
     categories: [
       c('logement', 'Logement', 'depense', PALETTE[9], 0, 0),
@@ -562,6 +574,7 @@ function defaultSettings() {
       c('shopping', 'Shopping', 'depense', PALETTE[6], 80, 0),
       c('factures', 'Abonnements & factures', 'depense', PALETTE[8], 0, 0),
       c('divers', 'Divers', 'depense', PALETTE[2], 30, 40),
+      c('epargne', 'Épargne', 'depense', SAVING_COLOR, 0, 0),
       c('salaire', 'Salaire', 'revenu', PALETTE[11], 0, 0),
       c('prime', 'Prime', 'revenu', PALETTE[2], 0, 0),
       c('autre-revenu', 'Autre revenu', 'revenu', PALETTE[5], 0, 0),
@@ -569,7 +582,8 @@ function defaultSettings() {
   };
 }
 
-function buildSeed() {
+/** Les exemples du premier lancement. `yearly` : le script Google sait compter un fixe une fois par an. */
+function buildSeed(yearly) {
   const m0 = thisMonth(), m1 = addMonths(m0, -1), today = Number(todayISO().slice(8));
   const day = (m, d) => `${m}-${pad(m === m0 ? Math.min(d, today) : Math.min(d, daysInMonth(m)))}`;
   const dJulien = uid(), dSarah = uid(), dParents = uid();
@@ -587,10 +601,14 @@ function buildSeed() {
     F({ personne: 'p2', sens: 'revenu', libelle: 'Salaire', categorie: 'salaire', montant: 1980 }),
     F({ personne: 'p1', sens: 'charge', libelle: 'Forfait téléphone', categorie: 'factures', montant: 15.99 }),
     F({ personne: 'p1', sens: 'charge', libelle: 'Salle de sport', categorie: 'loisirs', montant: 29.9 }),
+    F({ personne: 'p1', sens: 'charge', libelle: 'Virement vers le livret', categorie: 'epargne', montant: 100 }),
     F({ personne: 'p2', sens: 'charge', libelle: 'Forfait téléphone', categorie: 'factures', montant: 12.99 }),
     F({ personne: 'p2', sens: 'charge', libelle: 'Abonnement transports', categorie: 'transport', montant: 30 }),
     F({ personne: 'joint', sens: 'charge', libelle: 'Loyer', categorie: 'logement', montant: 980 }),
-    F({ personne: 'joint', sens: 'charge', libelle: 'Assurance habitation', categorie: 'logement', montant: 18 }),
+    // Payée une fois par an (ici le mois dernier) quand le script le permet, sinon ramenée au mois.
+    yearly
+      ? F({ personne: 'joint', sens: 'charge', libelle: 'Assurance habitation', categorie: 'logement', montant: 216, frequence: 'annuel' })
+      : F({ personne: 'joint', sens: 'charge', libelle: 'Assurance habitation', categorie: 'logement', montant: 18 }),
     F({ personne: 'joint', sens: 'charge', libelle: 'Électricité', categorie: 'factures', montant: 64 }),
     F({ personne: 'joint', sens: 'charge', libelle: 'Box internet', categorie: 'factures', montant: 29.99 }),
     F({ personne: 'joint', sens: 'charge', libelle: 'Streaming', categorie: 'factures', montant: 13.49 }),
@@ -631,12 +649,17 @@ function normalizeSettings(s) {
   s = s || {};
   const defs = {};
   d.categories.forEach(c => { defs[c.id] = c; });
-  const cats = (Array.isArray(s.categories) && s.categories.length ? s.categories : d.categories).map(c => {
+  const stored = Array.isArray(s.categories) && s.categories.length ? s.categories : null;
+  const cats = (stored || d.categories).map(c => {
     const budget = Object.assign({ p1: 0, p2: 0 }, c.budget || {});
     if (typeof budget.joint !== 'number') budget.joint = defs[c.id] ? defs[c.id].budget.joint : 0;
     return Object.assign({}, c, { budget });
   });
-  return { version: 2, prenoms: Object.assign({}, d.prenoms, s.prenoms), categories: cats };
+  // Version 3 : la catégorie Épargne arrive dans les réglages qui ne l'ont pas encore, après les autres dépenses.
+  if (stored && !(s.version >= 3) && !cats.some(isSaving)) {
+    cats.splice(cats.map(c => c.type).lastIndexOf('depense') + 1, 0, defs.epargne);
+  }
+  return { version: 3, prenoms: Object.assign({}, d.prenoms, s.prenoms), categories: cats };
 }
 
 /* =========================================================
@@ -648,10 +671,13 @@ const S = {
   screen: null,        // 'welcome' (pas encore relié) ou 'ready' (lien créé), sinon l'app
   welcomeMsg: '',
   sheet: null,         // nom et adresse du Google Sheet, pour Réglages
+  script: 1,           // version du script Google (2 : il sait compter un fixe une fois par an)
   settings: defaultSettings(), ops: [], fixes: [], dettes: [],
   person: OWNERS.includes(savedPage) ? savedPage : 'p1',   // compte affiché : p1, p2 ou joint
   month: thisMonth(),
   tab: 'mois',
+  sub: null,           // sous-page de Réglages : 'historique'
+  histScope: 'foyer',  // historique affiché : tout le foyer, ou un seul compte
   budgetOwner: null,
 };
 const name = o => o === 'joint' ? 'Joint' : (S.settings.prenoms[o] || (o === 'p1' ? 'Personne 1' : 'Personne 2'));
@@ -669,7 +695,21 @@ const flowOf = o => {
   if (o.type === 'remboursement') { const d = debtOf(o.dette); return d && d.sens === 'due' ? 1 : -1; }
   return -1;
 };
-const isActive = (f, m) => f.debut <= m && (!f.fin || f.fin >= m);
+const isYearly = f => f.frequence === 'annuel';
+const canYearly = () => !!api && (api.demo || S.script >= 2);
+const inSpan = (f, m) => f.debut <= m && (!f.fin || f.fin >= m);
+/** Compté ce mois-là : chaque mois entre le début et la fin ou, pour un fixe annuel, une fois par an, le mois de la première fois. */
+const isActive = (f, m) => inSpan(f, m) && (!isYearly(f) || String(f.debut).slice(5) === m.slice(5));
+/** Prochain mois où un fixe annuel est compté, à partir du mois donné ('' s'il est terminé). */
+function nextDue(f, from) {
+  const mm = String(f.debut).slice(5);
+  let m = `${from.slice(0, 4)}-${mm}`;
+  if (m < from) m = `${Number(from.slice(0, 4)) + 1}-${mm}`;
+  if (m < f.debut) m = f.debut;
+  return f.fin && m > f.fin ? '' : m;
+}
+/** L'épargne se range avec les dépenses, mais son budget est un objectif à atteindre, pas un plafond. */
+const isSaving = c => !!c && (c.id === 'epargne' || /^[ée]pargne/i.test(String(c.nom || '').trim()));
 const opsOf = (o, m) => S.ops.filter(x => x.personne === o && String(x.date).slice(0, 7) === m);
 const fixesOf = (o, m) => S.fixes.filter(f => f.personne === o && isActive(f, m));
 const apportsIn = m => S.fixes.filter(f => f.sens === 'apport' && PERSONS.includes(f.personne) && isActive(f, m));
@@ -693,7 +733,29 @@ function summary(o, m) {
   const byCat = {};
   ops.filter(x => x.type === 'depense').forEach(x => { byCat[x.categorie] = (byCat[x.categorie] || 0) + x.montant; });
   fx.filter(f => f.sens === 'charge').forEach(f => { byCat[f.categorie] = (byCat[f.categorie] || 0) + f.montant; });
-  return { ops, fx, apportIn, apportOut, revFix, chargeFix, revOps, dep, rembOut, rembIn, entrees, sorties, reste: entrees - sorties, byCat };
+  const epargne = sum(Object.keys(byCat).filter(k => isSaving(catOf(k))), k => byCat[k]);
+  return { ops, fx, apportIn, apportOut, revFix, chargeFix, revOps, dep, rembOut, rembIn, entrees, sorties, reste: entrees - sorties, byCat, epargne };
+}
+
+/* --- Historique : un résumé par mois, pour un compte ou pour tout le foyer --- */
+const SCOPES = ['foyer'].concat(OWNERS);
+const scopeName = sc => sc === 'foyer' ? 'Foyer' : name(sc);
+const signed = n => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
+/** Du mois de la première opération notée jusqu'au mois en cours. */
+function historyMonths() {
+  const cur = thisMonth();
+  const first = S.ops.map(o => String(o.date).slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m) && m <= cur).sort()[0] || cur;
+  const out = [];
+  for (let m = first; m <= cur && out.length < 600; m = addMonths(m, 1)) out.push(m);
+  return out;
+}
+/** Pour le foyer, les versements au joint ne comptent ni en entrée ni en sortie : ils passent d'un compte à l'autre. */
+function scopeSummary(sc, m) {
+  const foyer = sc === 'foyer';
+  const list = (foyer ? OWNERS : [sc]).map(o => summary(o, m));
+  const entrees = sum(list, s => s.entrees - (foyer ? s.apportIn : 0));
+  const sorties = sum(list, s => s.sorties - (foyer ? s.apportOut : 0));
+  return { entrees, sorties, epargne: sum(list, s => s.epargne), reste: entrees - sorties };
 }
 
 const hasExamples = () => S.ops.some(o => o.exemple) || S.fixes.some(f => f.exemple) || S.dettes.some(d => d.exemple);
@@ -715,7 +777,9 @@ function page() {
       <button class="btn primary" data-act="reload">Réessayer</button>
       ${api && !api.demo ? '<button class="btn ghost" data-act="relink">Utiliser un autre lien</button>' : ''}</div>`;
   }
-  const view = { mois: viewMois, fixes: viewFixes, dettes: viewDettes, reglages: viewReglages }[S.tab];
+  const view = S.tab === 'reglages' && S.sub === 'historique'
+    ? viewHistory
+    : { mois: viewMois, fixes: viewFixes, dettes: viewDettes, reglages: viewReglages }[S.tab];
   return header() + `<main class="wrap">${view()}</main>` + tabbar();
 }
 /** La barre du téléphone prend la couleur du fond de la page (bleutée sur le compte joint). */
@@ -799,7 +863,11 @@ function installTip() {
 }
 
 function header() {
-  if (S.tab === 'reglages') return `<header class="top"><div class="wrap"><h1 class="page-title">Réglages</h1></div></header>`;
+  if (S.tab === 'reglages') {
+    return S.sub === 'historique'
+      ? `<header class="top"><div class="wrap"><div class="sub-head"><button class="icon-btn" data-act="subBack" aria-label="Retour aux réglages">${ICON.left}</button><h1 class="page-title">Historique</h1></div></div></header>`
+      : `<header class="top"><div class="wrap"><h1 class="page-title">Réglages</h1></div></header>`;
+  }
   return `<header class="top"><div class="wrap">
     <div class="persons" role="tablist" aria-label="Compte affiché">${OWNERS.map(o =>
       `<button class="pill ${o === 'joint' ? 'j' : ''} ${S.person === o ? 'on' : ''}" role="tab" aria-selected="${S.person === o}" data-act="person" data-p="${o}">${o === 'joint' ? ICON.joint : ''}<span>${esc(name(o))}</span></button>`).join('')}</div>
@@ -887,12 +955,16 @@ function viewMois() {
     .filter(r => r.budget > 0 || r.spent > 0);
   const orphan = sum(Object.keys(s.byCat).filter(k => !known.has(k)), k => s.byCat[k]);
   if (orphan > 0) rows.push({ c: UNKNOWN_CAT, spent: orphan, budget: 0 });
-  h += `<section class="section"><div class="section-head"><h2>Budgets</h2><span>${money(sum(rows, r => r.spent))} dépensés</span></div>`;
+  const spentAll = sum(rows, r => r.spent);
+  h += `<section class="section"><div class="section-head"><h2>Budgets</h2><span>${money(spentAll - s.epargne)} dépensés${s.epargne > 0 ? ` · ${money(s.epargne)} épargnés` : ''}</span></div>`;
   if (rows.length) {
     h += `<div class="card">${rows.map(({ c: x, spent, budget }) => {
-      const ratio = budget ? spent / budget : 0;
-      const st = !budget ? '' : ratio >= 1 ? 'over' : ratio >= 0.8 ? 'warn' : '';
-      const sub = !budget ? 'Sans budget' : spent <= budget ? `Reste ${money(budget - spent)}` : `Dépassé de ${money(spent - budget)}`;
+      const ratio = budget ? spent / budget : 0, saving = isSaving(x);
+      // Pour l'épargne, le budget est un objectif : l'atteindre est une bonne nouvelle, pas un dépassement.
+      const st = !budget ? '' : saving ? (ratio >= 1 ? 'ok' : '') : ratio >= 1 ? 'over' : ratio >= 0.8 ? 'warn' : '';
+      const sub = saving
+        ? (!budget ? 'Sans objectif' : spent >= budget ? 'Objectif atteint' : `Encore ${money(budget - spent)} pour l’objectif`)
+        : (!budget ? 'Sans budget' : spent <= budget ? `Reste ${money(budget - spent)}` : `Dépassé de ${money(spent - budget)}`);
       return `<div class="cat" style="--c:${esc(x.couleur)}"><span class="dot" aria-hidden="true"></span><div class="cat-main">
         <div class="cat-top"><span>${esc(x.nom)}</span><span class="num">${money(spent)}${budget ? ` <small>/ ${money(budget)}</small>` : ''}</span></div>
         ${budget ? `<div class="bar"><span class="${st}" style="width:${Math.min(100, ratio * 100).toFixed(1)}%"></span></div>` : ''}
@@ -912,14 +984,19 @@ function viewMois() {
     h += fixedRow('var(--blue)', ICON.joint, 'Versements', meta, s.apportIn, '+');
   }
   if (!joint && s.apportOut) h += fixedRow('var(--blue)', ICON.joint, 'Versement au joint', 'Chaque mois', s.apportOut, '−');
-  if (s.revFix) {
-    const n = s.fx.filter(f => f.sens === 'revenu').length;
-    h += fixedRow(PALETTE[11], ICON.repeat, joint ? 'Autres revenus fixes' : 'Revenus fixes', `${n} ${n > 1 ? 'revenus comptés' : 'revenu compté'} chaque mois`, s.revFix, '+');
+  const revM = s.fx.filter(f => f.sens === 'revenu' && !isYearly(f)), chargeM = s.fx.filter(f => f.sens === 'charge' && !isYearly(f));
+  if (revM.length) {
+    const n = revM.length;
+    h += fixedRow(PALETTE[11], ICON.repeat, joint ? 'Autres revenus fixes' : 'Revenus fixes', `${n} ${n > 1 ? 'revenus comptés' : 'revenu compté'} chaque mois`, sum(revM, f => f.montant), '+');
   }
-  if (s.chargeFix) {
-    const n = s.fx.filter(f => f.sens === 'charge').length;
-    h += fixedRow(PALETTE[9], ICON.repeat, 'Charges fixes', `${n} ${n > 1 ? 'charges comptées' : 'charge comptée'} chaque mois`, s.chargeFix, '−');
+  if (chargeM.length) {
+    const n = chargeM.length;
+    h += fixedRow(PALETTE[9], ICON.repeat, 'Charges fixes', `${n} ${n > 1 ? 'charges comptées' : 'charge comptée'} chaque mois`, sum(chargeM, f => f.montant), '−');
   }
+  // Les fixes annuels qui tombent ce mois-ci : une ligne chacun, pour qu'on les voie arriver.
+  s.fx.filter(f => isYearly(f) && f.sens !== 'apport').forEach(f => {
+    h += fixedRow(catOf(f.categorie).couleur, ICON.month, esc(f.libelle), 'Une fois par an', f.montant, f.sens === 'revenu' ? '+' : '−');
+  });
   if (ops.length) {
     let last = '';
     ops.forEach(x => {
@@ -947,24 +1024,37 @@ function fixRow(f, dim) {
     meta.push(esc(c.nom));
   }
   if (f.exemple) meta.push('<span class="tag ex">Exemple</span>');
-  meta.push(`<span>${esc(f.fin ? `${monthShort(f.debut)} → ${monthShort(f.fin)}` : `depuis ${monthShort(f.debut)}`)}</span>`);
+  if (isYearly(f)) {
+    const next = dim ? '' : nextDue(f, thisMonth()), until = f.fin ? `, jusqu’en ${monthShort(f.fin)}` : '';
+    meta.push(`<span>${esc(next ? `prochaine fois : ${monthLabel(next).toLowerCase()}${until}` : `chaque année en ${monthName(f.debut)}${until}`)}</span>`);
+  } else {
+    meta.push(`<span>${esc(f.fin ? `${monthShort(f.debut)} → ${monthShort(f.fin)}` : `depuis ${monthShort(f.debut)}`)}</span>`);
+  }
   return `<button class="row ${dim ? 'dim' : ''}" data-act="editFix" data-id="${esc(f.id)}">${avatar(color, inner)}
     <span class="row-main"><span class="row-title">${title}</span><span class="row-meta">${meta.join('')}</span></span>
     <span class="row-amt ${sign === '+' ? 'pos' : ''}">${sign}${money(f.montant)}</span></button>`;
 }
 
 function viewFixes() {
-  const o = S.person, cur = thisMonth(), joint = o === 'joint', s = summary(o, cur);
+  const o = S.person, cur = thisMonth(), joint = o === 'joint';
   const live = f => !f.fin || f.fin >= cur;
   const mine = S.fixes.filter(f => f.personne === o);
+  const apports = joint ? S.fixes.filter(f => f.sens === 'apport' && PERSONS.includes(f.personne)) : mine.filter(f => f.sens === 'apport');
+  const rev = mine.filter(f => f.sens === 'revenu' && !isYearly(f)), charges = mine.filter(f => f.sens === 'charge' && !isYearly(f));
+  const yearly = mine.filter(f => isYearly(f) && f.sens !== 'apport' && live(f));
+  const yRev = yearly.filter(f => f.sens === 'revenu'), yCharges = yearly.filter(f => f.sens === 'charge');
+  const now = list => sum(list.filter(f => inSpan(f, cur)), f => f.montant);                 // ce qui est compté ce mois-ci
+  const perMonth = list => Math.round(sum(list, f => f.montant) / 12 * 100) / 100;           // un douzième à mettre de côté
   let h = examplesBanner();
   h += `<p class="intro">${joint
-    ? 'Ce que vous versez sur le joint chaque mois, et ce qu’il paie automatiquement : loyer, factures, abonnements…'
-    : 'Salaire, versement au joint, abonnements… Note-les une seule fois : ils sont comptés automatiquement chaque mois.'}</p>`;
+    ? 'Ce que vous versez sur le joint chaque mois, et ce qu’il paie automatiquement : loyer, factures, assurance annuelle…'
+    : 'Salaire, versement au joint, abonnements… Note-les une seule fois : ils sont comptés automatiquement, chaque mois ou une fois par an.'}</p>`;
 
   const lines = joint
-    ? [['Versements', s.apportIn, 1], ['Autres revenus fixes', s.revFix, 1], ['Charges fixes', s.chargeFix, -1]]
-    : [['Revenus fixes', s.revFix, 1], ['Versement au joint', s.apportOut, -1], ['Charges fixes', s.chargeFix, -1]];
+    ? [['Versements', now(apports), 1], ['Autres revenus fixes', now(rev), 1], ['Charges fixes', now(charges), -1]]
+    : [['Revenus fixes', now(rev), 1], ['Versement au joint', now(apports), -1], ['Charges fixes', now(charges), -1]];
+  if (yRev.length) lines.push(['Revenus annuels, par mois', perMonth(yRev), 1]);
+  if (yCharges.length) lines.push(['Charges annuelles, par mois', perMonth(yCharges), -1]);
   const left = sum(lines, l => l[1] * l[2]);
   h += `<section class="card plan" aria-label="Mois type">
     <div class="plan-title">${joint ? 'Le mois type du joint' : 'Ton mois type'}</div>
@@ -973,17 +1063,22 @@ function viewFixes() {
     <div class="plan-total ${left < 0 ? 'neg' : ''}"><span>${joint ? 'Disponible pour les dépenses courantes' : 'Disponible pour tes dépenses'}</span><b class="num">${money(left)}</b></div>
   </section>`;
 
-  const block = (title, list, total, empty) => `<section class="section"><div class="section-head"><h2>${title}</h2><span>${money(total)} / mois</span></div>
+  const block = (title, list, total, empty) => `<section class="section"><div class="section-head"><h2>${title}</h2><span>${total}</span></div>
     <div class="card">${list.length ? list.map(f => fixRow(f)).join('') : `<div class="empty"><p>${empty}</p></div>`}</div></section>`;
+  const perM = list => `${money(now(list))} / mois`;
   if (joint) {
-    h += block('Versements', S.fixes.filter(f => f.sens === 'apport' && PERSONS.includes(f.personne) && live(f)), s.apportIn, 'Aucun versement. Indique-les dans Réglages.');
-    const rev = mine.filter(f => f.sens === 'revenu' && live(f));
-    if (rev.length) h += block('Autres revenus', rev, s.revFix, '');
-    h += block('Charges fixes', mine.filter(f => f.sens === 'charge' && live(f)), s.chargeFix, 'Ajoute le loyer, l’électricité, internet… avec le bouton +.');
+    h += block('Versements', apports.filter(live), perM(apports), 'Aucun versement. Indique-les dans Réglages.');
+    if (rev.some(live)) h += block('Autres revenus', rev.filter(live), perM(rev), '');
+    h += block('Charges fixes', charges.filter(live), perM(charges), 'Ajoute le loyer, l’électricité, internet… avec le bouton +.');
   } else {
-    h += block('Revenus fixes', mine.filter(f => f.sens === 'revenu' && live(f)), s.revFix, 'Ajoute ton salaire avec le bouton +.');
-    h += block('Versement au compte joint', mine.filter(f => f.sens === 'apport' && live(f)), s.apportOut, 'Aucun versement. Indique-le dans Réglages.');
-    h += block('Charges fixes', mine.filter(f => f.sens === 'charge' && live(f)), s.chargeFix, 'Téléphone, abonnements, sport… avec le bouton +.');
+    h += block('Revenus fixes', rev.filter(live), perM(rev), 'Ajoute ton salaire avec le bouton +.');
+    h += block('Versement au compte joint', apports.filter(live), perM(apports), 'Aucun versement. Indique-le dans Réglages.');
+    h += block('Charges fixes', charges.filter(live), perM(charges), 'Téléphone, abonnements, sport… avec le bouton +.');
+  }
+  if (yearly.length) {
+    const total = yCharges.length ? `${money(sum(yCharges, f => f.montant))} / an` : `+${money(sum(yRev, f => f.montant))} / an`;
+    const soonest = (a, b) => (nextDue(a, cur) || '9').localeCompare(nextDue(b, cur) || '9');
+    h += block('Une fois par an', yearly.slice().sort(soonest), total, '');
   }
   const ended = mine.filter(f => !live(f));
   if (ended.length) h += `<section class="section"><div class="section-head"><h2>Terminés</h2></div><div class="card">${ended.map(f => fixRow(f, true)).join('')}</div></section>`;
@@ -1043,7 +1138,7 @@ function viewReglages() {
   const show = OWNERS.includes(S.budgetOwner) ? S.budgetOwner : S.person;
   const ap = p => { const f = currentApport(p); return f ? f.montant : 0; };
   return `<form id="f-set" novalidate autocomplete="off">
-    ${examplesBanner()}
+    ${examplesBanner()}${scriptCard()}
     <section class="card set-card"><h2>Le foyer</h2>
       <div class="two">
         <label class="field"><span class="label">Prénom 1</span><input id="st-p1" value="${esc(st.prenoms.p1)}" maxlength="20"></label>
@@ -1059,7 +1154,7 @@ function viewReglages() {
       <p class="hint" id="st-atot">${apportTotalText(ap('p1') + ap('p2'))}</p>
     </section>
     <section class="card set-card"><h2>Budgets mensuels</h2>
-      <p class="hint">Un plafond par catégorie, pour chaque compte. Laisse vide pour ne pas suivre de budget.</p>
+      <p class="hint">Un plafond par catégorie, pour chaque compte. Laisse vide pour ne pas suivre de budget. Pour l’épargne, c’est un objectif à atteindre.</p>
       ${seg('budget-owner', OWNERS.map(o => [o, `${o === 'joint' ? ICON.joint : ''}${esc(name(o))}`]), show)}
       <div class="cat-head" aria-hidden="true"><span></span><span>Catégorie</span><span>Budget / mois</span><span></span></div>
       <div id="st-cats" class="cat-list show-${show}">${st.categories.filter(c => c.type === 'depense').map(catEditRow).join('')}</div>
@@ -1071,8 +1166,243 @@ function viewReglages() {
     </section>
     <div class="err" id="st-err" role="alert"></div>
     <button class="btn primary block" type="submit">Enregistrer les réglages</button>
+    ${historyCard()}
     ${api.demo ? demoCards() : deviceCards()}
   </form>`;
+}
+function historyCard() {
+  return `<section class="card set-card"><h2>Historique</h2>
+      <p class="hint">Le résumé de chaque mois depuis vos débuts, à consulter ici ou à garder en PDF.</p>
+      <button type="button" class="btn soft block" data-act="history">Voir l’historique</button>
+      <button type="button" class="btn ghost block" data-act="exportPdf">Exporter en PDF</button>
+    </section>`;
+}
+/** Affichée tant que le script Google est une ancienne version : les fixes annuels ont besoin de la nouvelle. */
+function scriptCard() {
+  if (canYearly()) return '';
+  const site = /^([\w-]+)\.github\.io$/.exec(location.hostname), repo = location.pathname.split('/')[1];
+  const url = site && repo ? `https://github.com/${site[1]}/${repo}/blob/main/script/Code.gs` : '';
+  return `<section class="card set-card"><h2>Script Google à mettre à jour</h2>
+      <p class="hint">Pour noter un revenu ou une charge qui tombe une fois par an, il faut la nouvelle version du script Google. Le reste de l’app marche déjà.</p>
+      <ol class="steps">
+        <li>Copie le nouveau code${url ? ' (bouton ci-dessous, puis <b>Copy raw file</b>)' : ' : le fichier <b>script/Code.gs</b>'}.</li>
+        <li>Dans ton Google Sheet : <b>Extensions → Apps Script</b>. Remplace tout le code, puis enregistre.</li>
+        <li><b>Déployer → Gérer les déploiements</b> → crayon → Version : <b>Nouvelle version</b> → <b>Déployer</b>.</li>
+      </ol>
+      ${url ? `<a class="btn soft block" href="${esc(url)}" target="_blank" rel="noopener">Voir le nouveau code</a>` : ''}
+    </section>`;
+}
+
+/* --- Historique (sous-page de Réglages) --- */
+function viewHistory() {
+  const sc = SCOPES.includes(S.histScope) ? S.histScope : 'foyer';
+  const months = historyMonths(), cur = thisMonth();
+  const rows = months.map(m => Object.assign({ m }, scopeSummary(sc, m)));
+  const tot = k => sum(rows, r => r[k]);
+  const reste = tot('reste'), epargne = tot('epargne');
+  const note = sc === 'foyer'
+    ? 'Vos trois comptes réunis. Les versements au compte joint ne comptent pas : ils passent d’un compte à l’autre.'
+    : sc === 'joint' ? 'Les entrées comprennent vos versements.' : 'Les sorties comprennent le versement au compte joint.';
+  return `<div class="hist-scope">${seg('hist-scope', SCOPES.map(x => [x, `${x === 'joint' ? ICON.joint : ''}${esc(scopeName(x))}`]), sc)}</div>
+    <section class="card plan" aria-label="Total depuis le début">
+      <div class="plan-title">Depuis ${esc(monthLabel(months[0]).toLowerCase())} · ${months.length} mois</div>
+      <div class="plan-line"><span>Entrées</span><b class="num">+${money(tot('entrees'))}</b></div>
+      <div class="plan-line"><span>Sorties</span><b class="num">−${money(tot('sorties'))}</b></div>
+      ${epargne > 0 ? `<div class="plan-line"><span>dont épargne</span><b class="num">${money(epargne)}</b></div>` : ''}
+      <div class="plan-total ${reste < 0 ? 'neg' : ''}"><span>Reste</span><b class="num">${signed(reste)}</b></div>
+      <p class="hint">${note}</p>
+    </section>
+    <button type="button" class="btn soft block" data-act="exportPdf">Exporter en PDF</button>
+    <section class="section"><div class="section-head"><h2>Mois par mois</h2><span>Touche un mois pour l’ouvrir</span></div>
+      <div class="card">${rows.slice().reverse().map(r => `<button class="row hist-row" data-act="histMonth" data-m="${r.m}">
+        <span class="row-main"><span class="row-title">${esc(monthLabel(r.m))}${r.m === cur ? ' <span class="tag">en cours</span>' : ''}</span>
+          <span class="row-meta"><span>Entrées ${money(r.entrees)}</span><span>Sorties ${money(r.sorties)}</span>${r.epargne > 0 ? `<span>Épargne ${money(r.epargne)}</span>` : ''}</span></span>
+        <span class="row-amt ${r.reste < 0 ? 'neg' : 'pos'}">${signed(r.reste)}</span></button>`).join('')}</div>
+    </section>`;
+}
+
+/* --- Export PDF : un petit générateur maison (texte, traits, aplats), pour ne rien charger d'ailleurs --- */
+const PDF_W = 595.28, PDF_H = 841.89, PDF_M = 42;   // A4 en points, marge
+const PDF_INK = [21, 32, 27], PDF_MUTED = [91, 105, 98], PDF_GREEN = [30, 122, 100], PDF_NEG = [190, 67, 56], PDF_LINE = [218, 227, 222], PDF_HEAD = [232, 239, 235], PDF_FAINT = [165, 178, 171];
+// Largeurs des caractères 32 à 126 en Helvetica puis en Helvetica-Bold (millièmes du corps), pour aligner les montants à droite.
+const PDF_WIDTHS = [
+  '278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 584 584 584 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584',
+  '278 333 474 556 556 889 722 238 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 333 333 584 584 584 611 975 722 722 722 722 667 611 778 722 278 556 722 611 833 722 778 667 778 722 667 611 722 667 944 667 667 611 333 278 333 584 556 333 556 611 556 611 556 333 611 611 278 278 556 278 889 611 611 611 611 389 556 333 611 556 778 556 556 500 389 280 389 584',
+].map(s => s.split(' ').map(Number));
+// Caractères rangés ailleurs que dans Unicode par l'encodage du PDF (WinAnsi) : [code, largeur].
+const PDF_EXTRA = { '€': [128, 556], '…': [133, 1000], 'Œ': [140, 1000], '‘': [145, 222], '’': [146, 222], '“': [147, 333], '”': [148, 333], '•': [149, 350], '–': [150, 556], '—': [151, 1000], 'œ': [156, 944] };
+/** Un caractère → [code, largeur], ou null s'il n'existe pas dans la police (émojis…). */
+function pdfChar(ch, bold) {
+  if (ch === '\u00A0' || ch === '\u202F' || ch === '\u2009') ch = ' ';   // espaces insécables et fines
+  if (ch === '\u2212') ch = '–';   // le signe moins : un tiret de la largeur d'un chiffre
+  if (PDF_EXTRA[ch]) return PDF_EXTRA[ch];
+  const code = ch.charCodeAt(0), w = PDF_WIDTHS[bold ? 1 : 0];
+  if (ch.length > 1 || code < 32 || (code > 126 && code < 161) || code > 255) return null;
+  if (code <= 126) return [code, w[code - 32]];
+  const base = ch.normalize('NFD').charCodeAt(0);   // é → e, À → A : même largeur que la lettre nue
+  return [code, base >= 32 && base <= 126 ? w[base - 32] : 556];
+}
+function pdfEncode(str, bold) {
+  let hex = '', w = 0;
+  for (const ch of String(str)) {
+    const c = pdfChar(ch, bold);
+    if (c) { hex += c[0].toString(16).padStart(2, '0'); w += c[1]; }
+  }
+  return { hex, w };
+}
+const pdfMoney = v => {
+  const cents = Math.round(Math.abs(v || 0) * 100);
+  return `${v < 0 && cents ? '−' : ''}${String(Math.floor(cents / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${pad(cents % 100)} €`;
+};
+/** Un document PDF : les positions se donnent depuis le coin en haut à gauche de la page, en points. */
+function pdfDoc(title) {
+  const pages = [];
+  let ops = null;
+  const n = v => String(Math.round(v * 100) / 100);
+  const rgb = c => c.map(v => n(v / 255)).join(' ');
+  const doc = {
+    y: 0,
+    page() { ops = []; pages.push(ops); doc.y = PDF_M; },
+    width: (s, size, bold) => pdfEncode(s, bold).w * size / 1000,
+    /** Raccourcit un texte pour qu'il tienne dans une largeur. */
+    fit(s, max, size, bold) {
+      s = String(s);
+      if (doc.width(s, size, bold) <= max) return s;
+      while (s.length > 1 && doc.width(s + '…', size, bold) > max) s = s.slice(0, -1);
+      return s.trimEnd() + '…';
+    },
+    text(s, x, y, o) {
+      o = o || {};
+      const size = o.size || 9.5, e = pdfEncode(s, o.bold), w = e.w * size / 1000;
+      const tx = o.align === 'right' ? x - w : o.align === 'center' ? x - w / 2 : x;
+      ops.push(`BT /F${o.bold ? 2 : 1} ${n(size)} Tf ${rgb(o.color || PDF_INK)} rg ${n(tx)} ${n(PDF_H - y)} Td <${e.hex}> Tj ET`);
+    },
+    rect(x, y, w, h, color) { ops.push(`${rgb(color)} rg ${n(x)} ${n(PDF_H - y - h)} ${n(w)} ${n(h)} re f`); },
+    rule(x1, x2, y, color) { ops.push(`${rgb(color)} RG 0.6 w ${n(x1)} ${n(PDF_H - y)} m ${n(x2)} ${n(PDF_H - y)} l S`); },
+    /** Le fichier : tout est en ASCII (les textes sont en hexadécimal), donc une position = un nombre de caractères. */
+    build() {
+      pages.forEach((p, i) => { ops = p; doc.text(`${title} · page ${i + 1} / ${pages.length}`, PDF_W / 2, PDF_H - 24, { size: 8, color: PDF_MUTED, align: 'center' }); });
+      const objs = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        `<< /Type /Pages /Kids [${pages.map((p, i) => `${5 + 2 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+      ];
+      pages.forEach((p, i) => {
+        const stream = p.join('\n');
+        objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF_W} ${PDF_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + 2 * i} 0 R >>`);
+        objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+      });
+      let out = '%PDF-1.4\n';
+      const at = objs.map((o, i) => { const pos = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return pos; });
+      const xref = out.length;
+      out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map(p => `${String(p).padStart(10, '0')} 00000 n \n`).join('')}`;
+      return `${out}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    },
+  };
+  return doc;
+}
+
+/** L'historique en PDF : un tableau par compte, puis les dépenses par catégorie de chaque mois. */
+function buildHistoryPdf() {
+  const months = historyMonths(), cur = thisMonth();
+  const doc = pdfDoc('Maison Pioupiou');
+  const L = PDF_M, R = PDF_W - PDF_M, W = R - L, bottom = PDF_H - 46;
+  const need = h => { if (doc.y + h > bottom) doc.page(); };
+  // Tableau : un libellé à gauche, des montants alignés à droite. L'en-tête est repris en haut de chaque page.
+  function table(cols, rows, total) {
+    const head = () => {
+      doc.rect(L, doc.y, W, 18, PDF_HEAD);
+      let x = L;
+      cols.forEach((c, i) => {
+        const label = doc.fit(c.label, c.w - 10, 8.5, true);
+        doc.text(label, i ? x + c.w - 6 : x + 6, doc.y + 12.5, { bold: true, size: 8.5, color: PDF_MUTED, align: i ? 'right' : 'left' });
+        x += c.w;
+      });
+      doc.y += 18;
+    };
+    const line = (cells, bold) => {
+      if (doc.y + 16 > bottom) { doc.page(); head(); }
+      let x = L;
+      cells.forEach((v, i) => {
+        const c = cols[i], y = doc.y + 11.5;
+        if (!i) doc.text(doc.fit(v, c.w - 10, 9.5, bold), x + 6, y, { bold });
+        else if (v === null) doc.text('–', x + c.w - 6, y, { align: 'right', color: PDF_FAINT });
+        else doc.text(pdfMoney(v), x + c.w - 6, y, { bold, align: 'right', color: c.signed && v < -0.004 ? PDF_NEG : PDF_INK });
+        x += c.w;
+      });
+      doc.y += 16;
+      doc.rule(L, R, doc.y, PDF_LINE);
+    };
+    head();
+    rows.forEach(r => line(r, false));
+    if (total) line(total, true);
+    doc.y += 16;
+  }
+  const section = (title, note, room) => {
+    need(room);
+    doc.text(title, L, doc.y + 12, { bold: true, size: 12.5 });
+    doc.y += 19;
+    if (note) { doc.text(note, L, doc.y + 8, { size: 8.5, color: PDF_MUTED }); doc.y += 15; }
+    doc.y += 3;
+  };
+
+  doc.page();
+  doc.text('Maison Pioupiou', L, doc.y + 17, { bold: true, size: 21, color: PDF_GREEN });
+  doc.text('Historique des comptes', L, doc.y + 36, { size: 12.5 });
+  const first = monthLabel(months[0]).toLowerCase();   // « D’octobre », mais « De mars »
+  const span = months.length > 1 ? `${/^[aeiouyàâéèêîôû]/.test(first) ? 'D’' : 'De '}${first} à ${monthLabel(cur).toLowerCase()}` : monthLabel(cur);
+  doc.text(`${span} · édité le ${new Date().toLocaleDateString('fr-FR')}`, L, doc.y + 52, { size: 9, color: PDF_MUTED });
+  doc.y += 72;
+
+  // 1. Un tableau par compte, en commençant par le foyer entier.
+  const sumCols = [{ label: 'Mois', w: W - 360 }, { label: 'Entrées', w: 90 }, { label: 'Sorties', w: 90 }, { label: 'dont épargne', w: 90 }, { label: 'Reste', w: 90, signed: true }];
+  SCOPES.forEach(sc => {
+    const rows = months.map(m => { const s = scopeSummary(sc, m); return [monthLabel(m) + (m === cur ? ' (en cours)' : ''), s.entrees, s.sorties, s.epargne, s.reste]; });
+    const title = sc === 'foyer' ? 'Le foyer' : sc === 'joint' ? 'Compte joint' : `Compte de ${name(sc)}`;
+    const note = sc === 'foyer' ? 'Vos trois comptes réunis, sans les versements au compte joint, qui passent d’un compte à l’autre.'
+      : sc === 'joint' ? 'Les entrées comprennent vos versements.' : 'Les sorties comprennent le versement au compte joint.';
+    section(title, note, 37 + 18 + 16 * Math.min(rows.length + 1, 4));
+    table(sumCols, rows, rows.length > 1 ? ['Total'].concat([1, 2, 3, 4].map(i => sum(rows, r => r[i]))) : null);
+  });
+
+  // 2. Où est parti l'argent, mois par mois.
+  const catCols = [{ label: 'Catégorie', w: W - 336 }].concat(OWNERS.map(o => ({ label: name(o), w: 84 })), [{ label: 'Total', w: 84 }]);
+  const expenseCats = S.settings.categories.filter(c => c.type === 'depense');
+  const known = new Set(expenseCats.map(c => c.id));
+  months.forEach((m, i) => {
+    const s = OWNERS.map(o => summary(o, m));
+    const rows = expenseCats.map(c => [c.nom].concat(s.map(x => x.byCat[c.id] || 0)));
+    rows.push(['Autre'].concat(s.map(x => sum(Object.keys(x.byCat).filter(k => !known.has(k)), k => x.byCat[k]))));
+    rows.push(['Remboursements de dettes'].concat(s.map(x => x.rembOut)));
+    const used = rows.filter(r => r.slice(1).some(v => v > 0.004));
+    const full = r => r.concat([sum(r.slice(1))]);
+    // Un mois ne se coupe pas entre deux pages, et le titre de la partie reste avec le premier mois.
+    const room = 17 + (used.length ? 18 + 16 * (used.length + 1) : 14) + 10;
+    if (i) need(room);
+    else section('Dépenses par catégorie, mois par mois', 'Charges fixes et dépenses de chaque compte. Les versements au compte joint n’y figurent pas.', 37 + room);
+    doc.text(monthLabel(m) + (m === cur ? ' (en cours)' : ''), L, doc.y + 11, { bold: true, size: 10.5, color: PDF_GREEN });
+    doc.y += 17;
+    if (!used.length) { doc.text('Aucune dépense notée ce mois-là.', L, doc.y + 9, { size: 9, color: PDF_MUTED }); doc.y += 26; return; }
+    table(catCols, used.map(r => full(r).map((v, i) => i && !(v > 0.004) ? null : v)), full(['Total'].concat(OWNERS.map((o, i) => sum(used, r => r[i + 1])))));
+  });
+  return { blob: new Blob([doc.build()], { type: 'application/pdf' }), name: `maison-pioupiou-historique-${todayISO()}.pdf` };
+}
+/** Remet un fichier à la personne : la feuille de partage sur téléphone, un téléchargement ailleurs. */
+function deliverFile(blob, filename) {
+  const download = () => {
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = filename; a.hidden = true;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return 'downloaded';
+  };
+  let file = null;
+  try { file = new File([blob], filename, { type: blob.type }); } catch (e) { /* vieux navigateur : téléchargement */ }
+  if (file && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+    return navigator.share({ files: [file] }).then(() => 'shared', e => (e && e.name === 'AbortError' ? 'cancelled' : download()));
+  }
+  return Promise.resolve(download());
 }
 function deviceCards() {
   const sheet = S.sheet || {};
@@ -1198,6 +1528,7 @@ function submitOp(f) {
 function openFix(fx) {
   const isNew = !fx || !fx.id;
   fx = Object.assign({ sens: 'charge', libelle: '', categorie: '', montant: '', debut: thisMonth(), fin: '', personne: S.person }, fx || {});
+  fx.frequence = isYearly(fx) ? 'annuel' : 'mensuel';
   const joint = fx.personne === 'joint';
   const sensOpts = joint
     ? [['charge', 'Charge'], ['revenu', 'Revenu']]
@@ -1205,11 +1536,12 @@ function openFix(fx) {
   const html = sheetHead(isNew ? 'Nouveau fixe' : 'Modifier', fx.personne) + `
   <form id="f-fix" novalidate autocomplete="off">
     ${seg('sens', sensOpts, fx.sens)}
-    <label class="amount" aria-label="Montant mensuel en euros"><input id="fx-montant" inputmode="decimal" placeholder="0,00" value="${esc(amountInput(fx.montant))}"><span>€</span></label>
+    <label class="amount" aria-label="Montant en euros"><input id="fx-montant" inputmode="decimal" placeholder="0,00" value="${esc(amountInput(fx.montant))}"><span>€</span></label>
     <label class="field" id="fx-libelle-wrap"><span class="label">Nom</span><input id="fx-libelle" value="${esc(fx.sens === 'apport' ? '' : fx.libelle)}" placeholder="Ex. Loyer, Salaire, Netflix" maxlength="60"></label>
     <div id="fx-dyn" class="field"></div>
+    <div class="field" id="fx-freq-wrap"><span class="label">Compté</span>${seg('frequence', [['mensuel', 'Chaque mois'], ['annuel', 'Une fois par an']], fx.frequence)}<small id="fx-freq-hint"></small></div>
     <div class="two">
-      <label class="field"><span class="label">À partir de</span><input type="month" id="fx-debut" value="${esc(fx.debut)}"></label>
+      <label class="field"><span class="label" id="fx-debut-label">À partir de</span><input type="month" id="fx-debut" value="${esc(fx.debut)}"></label>
       <label class="field"><span class="label">Jusqu’à</span><input type="month" id="fx-fin" value="${esc(fx.fin)}"><small>Vide = sans fin</small></label>
     </div>
     <div class="err" id="fx-err" role="alert"></div>
@@ -1221,9 +1553,18 @@ function openFix(fx) {
 }
 function fixDyn() {
   const f = $('#f-fix'); if (!f) return;
-  const sens = radioVal(f, 'sens'), o = sheetCtx.obj;
-  $('#fx-libelle-wrap').hidden = sens === 'apport';
-  if (sens === 'apport') {
+  const sens = radioVal(f, 'sens'), o = sheetCtx.obj, apport = sens === 'apport';
+  // « Une fois par an » : pas pour les versements au joint, et seulement si le script Google sait le retenir.
+  const yearlyOk = canYearly(), once = $('input[name="frequence"][value="annuel"]', f);
+  once.disabled = !yearlyOk;
+  if (!yearlyOk && once.checked) $('input[name="frequence"][value="mensuel"]', f).checked = true;
+  const annuel = !apport && yearlyOk && once.checked;
+  $('#fx-libelle-wrap').hidden = apport;
+  $('#fx-freq-wrap').hidden = apport;
+  $('#fx-freq-hint').textContent = !yearlyOk ? 'Pour « Une fois par an », mets d’abord à jour le script Google : les étapes sont dans Réglages.'
+    : annuel ? 'Compté en entier ce mois-là, puis chaque année le même mois.' : '';
+  $('#fx-debut-label').textContent = annuel ? 'Première fois' : 'À partir de';
+  if (apport) {
     $('#fx-dyn').innerHTML = `<p class="hint">Compté chaque mois en sortie pour ${esc(name(o.personne))} et en entrée sur le compte joint.</p>`;
     return;
   }
@@ -1237,14 +1578,15 @@ function submitFix(f) {
   const libelle = apport ? APPORT_LABEL : $('#fx-libelle').value.trim();
   const categorie = apport ? '' : radioVal(f, 'categorie');
   const debut = $('#fx-debut').value.trim(), fin = $('#fx-fin').value.trim();
-  if (!(montant > 0)) { err.textContent = 'Indique un montant mensuel supérieur à 0.'; return; }
+  const annuel = !apport && canYearly() && radioVal(f, 'frequence') === 'annuel';
+  if (!(montant > 0)) { err.textContent = 'Indique un montant supérieur à 0.'; return; }
   if (!libelle) { err.textContent = 'Donne-lui un nom, par exemple « Loyer ».'; $('#fx-libelle').focus(); return; }
   if (!categorie && !apport) { err.textContent = 'Choisis une catégorie.'; return; }
-  if (!/^\d{4}-\d{2}$/.test(debut)) { err.textContent = 'Indique le mois de début (format AAAA-MM).'; return; }
+  if (!/^\d{4}-\d{2}$/.test(debut)) { err.textContent = annuel ? 'Indique le mois de la première fois (format AAAA-MM).' : 'Indique le mois de début (format AAAA-MM).'; return; }
   if (fin && (!/^\d{4}-\d{2}$/.test(fin) || fin < debut)) { err.textContent = 'Le mois de fin doit être après le mois de début.'; return; }
   persist('fixes', {
     id: o.id || uid(), personne: o.personne || S.person, sens, libelle, categorie, montant,
-    commun: false, debut, fin, exemple: !!o.exemple,
+    commun: false, debut, fin, exemple: !!o.exemple, frequence: annuel ? 'annuel' : 'mensuel',
   });
 }
 
@@ -1374,7 +1716,7 @@ const ACT = {
   person(d) { S.person = d.p; store.set('budget-foyer-page', d.p); render(); },
   month(d) { S.month = addMonths(S.month, Number(d.d)); render(); },
   monthToday() { S.month = thisMonth(); render(); },
-  tab(d) { S.tab = d.t; render(); window.scrollTo(0, 0); },
+  tab(d) { S.tab = d.t; S.sub = null; render(); window.scrollTo(0, 0); },
   add() { if (S.tab === 'fixes') openFix(); else if (S.tab === 'dettes') openDebt(); else openOp(); },
   editOp(d) { const o = S.ops.find(x => x.id === d.id); if (o) openOp(Object.assign({}, o)); },
   editFix(d) { const o = S.fixes.find(x => x.id === d.id); if (o) openFix(Object.assign({}, o)); },
@@ -1422,6 +1764,19 @@ const ACT = {
     conn.clear(); history.replaceState(null, '', location.pathname + location.search); boot();
   },
   dismissTip() { store.set('budget-foyer-astuce', '1'); render(); },
+  // Historique
+  history() { S.sub = 'historique'; render(); window.scrollTo(0, 0); },
+  subBack() { S.sub = null; render(); window.scrollTo(0, 0); },
+  histMonth(d) {
+    if (OWNERS.includes(S.histScope)) { S.person = S.histScope; store.set('budget-foyer-page', S.person); }
+    Object.assign(S, { tab: 'mois', sub: null, month: d.m });
+    render(); window.scrollTo(0, 0);
+  },
+  async exportPdf() {
+    let pdf;
+    try { pdf = buildHistoryPdf(); } catch (e) { toast('Le PDF n’a pas pu être préparé.', true); return; }
+    if (await deliverFile(pdf.blob, pdf.name) === 'downloaded') toast('PDF enregistré dans tes téléchargements');
+  },
 };
 
 document.addEventListener('click', e => {
@@ -1440,7 +1795,8 @@ document.addEventListener('change', e => {
   if (sheetCtx && sheetCtx.obj && ['categorie', 'dette', 'sens', 'type'].includes(t.name)) sheetCtx.obj[t.name] = t.value; // garde les choix si on change de type ou de compte
   if (t.name === 'owner' && t.closest('#f-op')) { setSheetOwner(t.value); opDyn(); }
   if (t.name === 'type' && t.closest('#f-op')) opDyn();
-  if (t.name === 'sens' && t.closest('#f-fix')) fixDyn();
+  if ((t.name === 'sens' || t.name === 'frequence') && t.closest('#f-fix')) fixDyn();
+  if (t.name === 'hist-scope') { S.histScope = t.value; render(); }
   if (t.name === 'budget-owner') { $('#st-cats').className = `cat-list show-${t.value}`; S.budgetOwner = t.value; }
 });
 document.addEventListener('input', e => {
@@ -1486,7 +1842,7 @@ let bootSeq = 0;
 async function boot() {
   const seq = ++bootSeq;
   closeSheet();
-  Object.assign(S, { loading: true, error: '', screen: null, sheet: null, tab: 'mois', month: thisMonth(), settings: defaultSettings(), ops: [], fixes: [], dettes: [] });
+  Object.assign(S, { loading: true, error: '', screen: null, sheet: null, script: 1, tab: 'mois', sub: null, month: thisMonth(), settings: defaultSettings(), ops: [], fixes: [], dettes: [] });
   const h = location.hash.slice(1);
   if (h === 'demo') api = demoApi();
   else {
@@ -1509,14 +1865,17 @@ async function boot() {
     let data = await api.load();
     let seed = null;
     if (data.fresh) {
-      seed = buildSeed();
+      seed = buildSeed(Number(data.script) >= 2);
       if (await api.importSeed(seed) === false) { data = await api.load(); seed = null; } // l'autre téléphone a démarré au même moment
     }
     if (seq !== bootSeq) return;
     const src = seed || data;
-    Object.assign(S, { settings: normalizeSettings(src.settings), ops: src.ops || [], fixes: src.fixes || [], dettes: src.dettes || [], sheet: data.sheet || null, welcomeMsg: '' });
+    Object.assign(S, { settings: normalizeSettings(src.settings), ops: src.ops || [], fixes: src.fixes || [], dettes: src.dettes || [], sheet: data.sheet || null, script: Number(data.script) || 1, welcomeMsg: '' });
     if (!seed && !(data.settings && data.settings.version >= 2)) {
       try { migrated = await migrateFromV1(); } catch (e) { migrated = -1; }
+    } else if (!seed && !(data.settings.version >= 3)) {
+      // Réglages d'avant la catégorie Épargne : on enregistre la liste complétée. En cas d'échec, ce sera refait au prochain lancement.
+      api.saveSettings(S.settings).catch(() => {});
     }
   } catch (e) {
     if (seq !== bootSeq) return;
